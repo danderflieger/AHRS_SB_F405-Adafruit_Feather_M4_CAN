@@ -20,7 +20,7 @@ CANSAME5x CAN;
 
 /*************************************/
 /******* Select output type **********/
-bool OUTPUT_SERIAL  = true;  // Output for the Arduino IDE's Serial Monitor - good for debugging
+bool OUTPUT_SERIAL  = false;  // Output for the Arduino IDE's Serial Monitor - good for debugging
 bool OUTPUT_aEFIS   = false; // Output for my aEFIS Android app - connect the feather's USB port to an OTG cable on an Android
 bool OUTPUT_CAN     = true;  // Output CAN data in MakerPlane CAN-FiX format 
 /*************************************/
@@ -31,10 +31,18 @@ bool OUTPUT_CAN     = true;  // Output CAN data in MakerPlane CAN-FiX format
 // These values can be changed if you want to use another CAN standard
 const uint16_t FIX_PITCH = 384;
 const uint16_t FIX_ROLL = 385;
-const uint16_t FIX_HEADING = 389;
-// const uint16_t FIX_GROUND_SPEED = 453;
 const uint16_t FIX_INDICATED_AIRSPEED = 387;
 const uint16_t FIX_INDICATED_ALTITUDE = 388;
+const uint16_t FIX_HEADING = 389;
+const uint16_t FIX_VERTICAL_SPEED = 390;
+const uint16_t FIX_YAW_ANGLE = 393;
+const uint16_t FIX_LATERAL_ACCELERATION = 395;
+const uint16_t FIX_LONGITUDINAL_ACCELERATION = 396;
+const uint16_t FIX_TRUE_AIRSPEED = 397;
+
+// const uint16_t FIX_GROUND_SPEED = 453;
+
+
 
 const uint16_t nodeId = 0x82;
 /***************************************/
@@ -114,12 +122,34 @@ void handleMavlinkMessage() {
       
       // long lngGlobalHeading = yaw * 10;
 
-      if (OUTPUT_CAN) {
+      if (OUTPUT_CAN) { 
+        /***
+        Something strange I noticed - if you don't include the correct data and pass them regularly,
+        pyEFIS will consider the data stale - when that happens the Attitude Indicator will go from
+        color to grayscale on pyEFIS. Here are the minimum 4 data that are required to have the AI
+        display in color:
+        - Pitch Angle (384 / 0x180)
+        - Roll Angle (385 / 0x181)
+        - Lateral Acceleration (395 / 0x18B)
+        - True Airspeed (397 / 0x18D)
+
+        I have no good explanation for the last one. Speed of any kind shouldn't be needed for the
+        AI, but especially True Airspeed (TAS). Indicated Airspeed (IAS) is what's displayed on the speed
+        tape on the Primary Flight Display (PFD). 
+        **/
+        
+        
         sendCanMessage(FIX_PITCH, lngPitch);
         sendCanMessage(FIX_ROLL, lngRoll);
         sendCanMessage(FIX_HEADING, lngGlobalHeading);
         sendCanMessage(FIX_INDICATED_ALTITUDE, lngGpsAltitude);
         sendCanMessage(FIX_INDICATED_AIRSPEED, lngGroundSpeed);
+        sendCanMessage(FIX_LATERAL_ACCELERATION, 0);
+        // sendCanMessage(FIX_VERTICAL_SPEED, 0);
+        // sendCanMessage(FIX_YAW_ANGLE, 0);
+        // sendCanMessage(FIX_LONGITUDINAL_ACCELERATION, 100);
+        sendCanMessage(FIX_TRUE_AIRSPEED, 0);
+
       }
 
       if (OUTPUT_SERIAL) {
@@ -195,25 +225,48 @@ void setup() {
   
   // Prepare the USB port on the Adafruit board for use with either the
   // Arduino IDE or the aEFIS Android app, but not both.
-  if (OUTPUT_SERIAL) {
+  // if (OUTPUT_SERIAL) {
     // For debugging on USB
     
-    delay(1000);
-    if (!Serial){
-      // it's probably not starting, so don't try to send any messages over the Serial port anymore
-      // OUTPUT_SERIAL = false;
-    } else {
-      Serial.println ("Serial Started ...");
-    }
-    delay(100);
-  } else if (OUTPUT_aEFIS) {
-    // For debugging on USB
-    // Serial.begin(115200);
-    delay(1000);
-    while (!Serial) {
-      delay(100);
-    }
-  }
+  //   // Try 5 times to start up the Serial Port and stop trying if it never comes up.
+  //   for (int i=0; i<5; i++) {
+  //     if (Serial){
+  //       // it's probably not starting, so don't try to send any messages over the Serial port anymore
+  //       // OUTPUT_SERIAL = false;
+  //       OUTPUT_SERIAL = true;
+  //       break;
+  //     } else {
+  //       OUTPUT_SERIAL = false;
+  //       delay(10);
+  //     }
+  //   }
+  //   // if (!Serial){
+  //   //   // it's probably not starting, so don't try to send any messages over the Serial port anymore
+  //   //   // OUTPUT_SERIAL = false;
+  //   // } else {
+  //   //   Serial.println ("Serial Started ...");
+  //   // }
+  //   // delay(100);
+  // } else if (OUTPUT_aEFIS) {
+  //   // For debugging on USB
+  //   // Serial.begin(115200);
+  //   // delay(1000);
+  //   // while (!Serial) {
+  //   //   delay(100);
+  //   // }
+
+  //   for (int i=0; i<5; i++) {
+  //     if (Serial){
+  //       // it's probably not starting, so don't try to send any messages over the Serial port anymore
+  //       // OUTPUT_SERIAL = false;
+  //       OUTPUT_aEFIS = true;
+  //       break;
+  //     } else {
+  //       OUTPUT_aEFIS = false;
+  //       delay(10);
+  //     }
+  //   }
+  // }
 
 
   // Set up the connection from the Adafruit board to the Speedy Bee over Rx/Tx lines
